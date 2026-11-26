@@ -1,0 +1,244 @@
+{
+  "info": {
+    "_postman_id": "f1ip1a9e-0000-4000-8000-f1ip1a9e2026",
+    "name": "FlipPlay REST API",
+    "description": "Koleksi uji endpoint FlipPlay (Laravel 12) — mencakup happy path dan skenario gagal untuk seluruh endpoint.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8000" },
+    { "key": "media_id", "value": "1" },
+    { "key": "user_id", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. Media — Index (daftar + search)",
+      "item": [
+        {
+          "name": "GET /api/media (daftar semua)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/media", "host": ["{{base_url}}"], "path": ["api", "media"] }
+          }
+        },
+        {
+          "name": "GET /api/media?search=naruto (filter judul)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/media?search=naruto", "host": ["{{base_url}}"], "path": ["api", "media"], "query": [{ "key": "search", "value": "naruto" }] }
+          }
+        },
+        {
+          "name": "GET /api/media?type=manga (filter jenis)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/media?type=manga", "host": ["{{base_url}}"], "path": ["api", "media"], "query": [{ "key": "type", "value": "manga" }] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Media — Show",
+      "item": [
+        {
+          "name": "GET /api/media/1 (happy path + relasi users)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/media/1", "host": ["{{base_url}}"], "path": ["api", "media", "1"] }
+          }
+        },
+        {
+          "name": "GET /api/media/999 (gagal: tidak ada -> 404)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/media/999", "host": ["{{base_url}}"], "path": ["api", "media", "999"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Media — Store",
+      "item": [
+        {
+          "name": "POST /api/media (happy path -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Demon Slayer: Kimetsu no Yaiba\",\n  \"type\": \"anime\",\n  \"genre\": \"Action, Shounen\",\n  \"year\": 2019,\n  \"rating\": 8.5,\n  \"episodes\": 26,\n  \"studio\": \"ufotable\",\n  \"status\": \"completed\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/media", "host": ["{{base_url}}"], "path": ["api", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/media (gagal: judul kosong -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\",\n  \"type\": \"anime\",\n  \"genre\": \"Action\",\n  \"year\": 2019,\n  \"rating\": 8.0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/media", "host": ["{{base_url}}"], "path": ["api", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/media (gagal: judul duplikat -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Berserk\",\n  \"type\": \"manga\",\n  \"genre\": \"Dark Fantasy\",\n  \"year\": 1989,\n  \"rating\": 9.5\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/media", "host": ["{{base_url}}"], "path": ["api", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/media (gagal: rating > 10 -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Rating Invalid\",\n  \"type\": \"anime\",\n  \"genre\": \"Action\",\n  \"year\": 2020,\n  \"rating\": 15\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/media", "host": ["{{base_url}}"], "path": ["api", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/media (gagal: jenis tidak valid -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Film Aneh\",\n  \"type\": \"film\",\n  \"genre\": \"Action\",\n  \"year\": 2020,\n  \"rating\": 7\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/media", "host": ["{{base_url}}"], "path": ["api", "media"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Media — Update",
+      "item": [
+        {
+          "name": "PUT /api/media/1 (happy path -> 200)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 9.1\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/media/1", "host": ["{{base_url}}"], "path": ["api", "media", "1"] }
+          }
+        },
+        {
+          "name": "PUT /api/media/1 (gagal: judul duplikat -> 422)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"One Piece\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/media/1", "host": ["{{base_url}}"], "path": ["api", "media", "1"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Media — Destroy",
+      "item": [
+        {
+          "name": "DELETE /api/media/999 (gagal: tidak ada -> 404)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/media/999", "host": ["{{base_url}}"], "path": ["api", "media", "999"] }
+          }
+        },
+        {
+          "name": "DELETE /api/media/{id} (happy path -> 204, isi media_id dulu)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/media/{{media_id}}", "host": ["{{base_url}}"], "path": ["api", "media", "{{media_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Koleksi Pengguna (custom action relasi)",
+      "item": [
+        {
+          "name": "GET /api/users (daftar user + koleksinya)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/users", "host": ["{{base_url}}"], "path": ["api", "users"] }
+          }
+        },
+        {
+          "name": "GET /api/users/1/media (koleksi user)",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{base_url}}/api/users/1/media", "host": ["{{base_url}}"], "path": ["api", "users", "1", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/users/1/media/5 (tambah ke koleksi -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{base_url}}/api/users/1/media/5", "host": ["{{base_url}}"], "path": ["api", "users", "1", "media", "5"] }
+          }
+        },
+        {
+          "name": "POST /api/users/1/media/5 lagi (gagal: duplikat -> 422)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{base_url}}/api/users/1/media/5", "host": ["{{base_url}}"], "path": ["api", "users", "1", "media", "5"] }
+          }
+        },
+        {
+          "name": "POST /api/users/999/media/5 (gagal: user tidak ada -> 404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{base_url}}/api/users/999/media/5", "host": ["{{base_url}}"], "path": ["api", "users", "999", "media", "5"] }
+          }
+        },
+        {
+          "name": "DELETE /api/users/1/media/5 (hapus dari koleksi -> 204)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/users/1/media/5", "host": ["{{base_url}}"], "path": ["api", "users", "1", "media", "5"] }
+          }
+        },
+        {
+          "name": "DELETE /api/users/1/media/5 lagi (gagal: bukan anggota -> 404)",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/users/1/media/5", "host": ["{{base_url}}"], "path": ["api", "users", "1", "media", "5"] }
+          }
+        }
+      ]
+    }
+  ]
+}
