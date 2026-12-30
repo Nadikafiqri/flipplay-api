@@ -30,6 +30,7 @@ class Media extends Model
         'network',
         'country',
         'status',
+        'thumbnail',
     ];
 
     /**

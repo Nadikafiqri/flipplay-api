@@ -2,13 +2,19 @@
   "info": {
     "_postman_id": "f1ip1a9e-0000-4000-8000-f1ip1a9e2026",
     "name": "FlipPlay REST API",
-    "description": "Koleksi uji endpoint FlipPlay (Laravel 12) — mencakup happy path dan skenario gagal untuk seluruh endpoint.",
+    "description": "Koleksi uji endpoint FlipPlay (Laravel 12) — mencakup happy path dan skenario gagal untuk seluruh endpoint.\n\n**Modul 4 (folder 1–6):** CRUD media, validasi, relasi koleksi.\n**Modul 5 (folder 7–12):** Autentikasi JWT, logout/blacklist, Creator Studio (RBAC), upload thumbnail.\n\nCara pakai:\n1. Jalankan `php artisan serve` (port 8000) dan `php artisan migrate:fresh --seed`.\n2. Import file ini ke Postman, lalu klik **Run Collection** agar seluruh request berjalan berurutan (folder 7–12 saling membutuhkan token dari request sebelumnya).\n3. Setiap request punya test script otomatis (PASS/FAIL) — lihat tab Tests.\n4. Request upload memakai file di `postman/files/` (valid.png, invalid.txt, large.png). Jika folder proyek dipindah, ubah path `src` pada request tersebut.\n5. Update thumbnail memakai POST + field `_method=PUT` (method spoofing) karena PHP tidak mem-parse body multipart untuk metode PUT.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "base_url", "value": "http://127.0.0.1:8000" },
     { "key": "media_id", "value": "1" },
-    { "key": "user_id", "value": "1" }
+    { "key": "user_id", "value": "1" },
+    { "key": "token", "value": "" },
+    { "key": "token_creator", "value": "" },
+    { "key": "token_user", "value": "" },
+    { "key": "studio_id", "value": "" },
+    { "key": "upload_id", "value": "" },
+    { "key": "thumb_url", "value": "" }
   ],
   "item": [
     {
@@ -236,6 +242,989 @@
             "method": "DELETE",
             "header": [{ "key": "Accept", "value": "application/json" }],
             "url": { "raw": "{{base_url}}/api/users/1/media/5", "host": ["{{base_url}}"], "path": ["api", "users", "1", "media", "5"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Auth — Register (public)",
+      "item": [
+        {
+          "name": "POST /api/auth/register (happy path -> 201, role user)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created + role selalu user', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().data.role).to.eql('user');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Member Baru\",\n  \"email\": \"member{{$timestamp}}@flipplay.test\",\n  \"password\": \"rahasia123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/register", "host": ["{{base_url}}"], "path": ["api", "auth", "register"] }
+          }
+        },
+        {
+          "name": "POST /api/auth/register (gagal: email duplikat -> 422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('422 email sudah terdaftar', function () {", "    pm.response.to.have.status(422);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplikat\",\n  \"email\": \"creator@flipplay.test\",\n  \"password\": \"rahasia123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/register", "host": ["{{base_url}}"], "path": ["api", "auth", "register"] }
+          }
+        },
+        {
+          "name": "POST /api/auth/register (role=creator DIABAIKAN -> 201 tetap role user)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 tapi role tetap user (tidak bisa di-set dari request)', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().data.role).to.eql('user');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sneaky\",\n  \"email\": \"sneaky{{$timestamp}}@flipplay.test\",\n  \"password\": \"rahasia123\",\n  \"role\": \"creator\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/register", "host": ["{{base_url}}"], "path": ["api", "auth", "register"] }
+          }
+        },
+        {
+          "name": "POST /api/auth/register (gagal: input kosong -> 422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('422 validasi gagal', function () {", "    pm.response.to.have.status(422);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"bukan-email\",\n  \"password\": \"123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/register", "host": ["{{base_url}}"], "path": ["api", "auth", "register"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Auth — Login (public, menghasilkan token)",
+      "item": [
+        {
+          "name": "POST /api/auth/login creator (happy path -> 200 + token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + token JWT + role creator', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    var body = pm.response.json();",
+                  "    pm.expect(body.token).to.be.a('string').and.not.eql('');",
+                  "    pm.expect(body.token_type).to.eql('Bearer');",
+                  "    pm.expect(body.user.role).to.eql('creator');",
+                  "});",
+                  "pm.collectionVariables.set('token', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"creator@flipplay.test\",\n  \"password\": \"password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "POST /api/auth/login (gagal: password salah -> 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('401 email atau password salah', function () {", "    pm.response.to.have.status(401);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"creator@flipplay.test\",\n  \"password\": \"salah\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "POST /api/auth/login (gagal: password kosong -> 422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('422 validasi gagal', function () {", "    pm.response.to.have.status(422);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"creator@flipplay.test\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Auth — Me & Logout (protected: auth:api)",
+      "item": [
+        {
+          "name": "GET /api/auth/me dengan token (-> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + profil dari token', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.email).to.eql('creator@flipplay.test');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/auth/me", "host": ["{{base_url}}"], "path": ["api", "auth", "me"] }
+          }
+        },
+        {
+          "name": "GET /api/auth/me tanpa token (-> 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('401 ditolak tanpa token', function () {", "    pm.response.to.have.status(401);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/auth/me", "host": ["{{base_url}}"], "path": ["api", "auth", "me"] }
+          }
+        },
+        {
+          "name": "GET /api/auth/me token rusak (-> 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('401 token tidak valid', function () {", "    pm.response.to.have.status(401);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer token-ngawur-bukan-jwt" }
+            ],
+            "url": { "raw": "{{base_url}}/api/auth/me", "host": ["{{base_url}}"], "path": ["api", "auth", "me"] }
+          }
+        },
+        {
+          "name": "POST /api/auth/logout (-> 200, token diblacklist)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('200 logout berhasil', function () {", "    pm.response.to.have.status(200);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/auth/logout", "host": ["{{base_url}}"], "path": ["api", "auth", "logout"] }
+          }
+        },
+        {
+          "name": "GET /api/auth/me pakai token SETELAH logout (-> 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 token sudah di-blacklist, tidak bisa dipakai lagi', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/auth/me", "host": ["{{base_url}}"], "path": ["api", "auth", "me"] }
+          }
+        },
+        {
+          "name": "POST /api/auth/login ulang (-> 200, token_creator baru)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 token baru setelah logout', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().token).to.be.a('string').and.not.eql('');",
+                  "});",
+                  "pm.collectionVariables.set('token_creator', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"creator@flipplay.test\",\n  \"password\": \"password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Creator Studio — CRUD (hanya role creator)",
+      "item": [
+        {
+          "name": "POST /api/auth/login creator (-> 200, set token_creator)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 login creator', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set('token_creator', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"creator@flipplay.test\",\n  \"password\": \"password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "GET /api/studio/media dengan token creator (-> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 daftar konten studio', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/studio/media store (-> 201, set studio_id)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 konten dibuat', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.expect(pm.response.json().data.id).to.be.a('number');",
+                  "});",
+                  "pm.collectionVariables.set('studio_id', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Studio {{$timestamp}}\",\n  \"type\": \"anime\",\n  \"genre\": \"Action, Test\",\n  \"year\": 2026,\n  \"rating\": 8.8,\n  \"episodes\": 12,\n  \"studio\": \"Postman Studio\",\n  \"status\": \"ongoing\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/studio/media (gagal: judul kosong -> 422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('422 validasi gagal', function () {", "    pm.response.to.have.status(422);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\",\n  \"type\": \"anime\",\n  \"genre\": \"Action\",\n  \"year\": 2026,\n  \"rating\": 8.0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "GET /api/studio/media/{id} show (-> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('200 detail konten', function () {", "    pm.response.to.have.status(200);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/studio/media/{{studio_id}}", "host": ["{{base_url}}"], "path": ["api", "studio", "media", "{{studio_id}}"] }
+          }
+        },
+        {
+          "name": "PUT /api/studio/media/{id} update rating (-> 200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 rating diperbarui', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().data.rating).to.eql(9.4);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 9.4\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media/{{studio_id}}", "host": ["{{base_url}}"], "path": ["api", "studio", "media", "{{studio_id}}"] }
+          }
+        },
+        {
+          "name": "PUT /api/studio/media/{id} (gagal: judul duplikat -> 422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('422 judul sudah ada', function () {", "    pm.response.to.have.status(422);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"One Piece\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media/{{studio_id}}", "host": ["{{base_url}}"], "path": ["api", "studio", "media", "{{studio_id}}"] }
+          }
+        },
+        {
+          "name": "GET /api/studio/media/999 (gagal: tidak ada -> 404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('404 tidak ditemukan', function () {", "    pm.response.to.have.status(404);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/studio/media/999", "host": ["{{base_url}}"], "path": ["api", "studio", "media", "999"] }
+          }
+        },
+        {
+          "name": "DELETE /api/studio/media/{id} (-> 204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('204 konten terhapus', function () {", "    pm.response.to.have.status(204);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/studio/media/{{studio_id}}", "host": ["{{base_url}}"], "path": ["api", "studio", "media", "{{studio_id}}"] }
+          }
+        },
+        {
+          "name": "DELETE /api/studio/media/{id} lagi (gagal: sudah terhapus -> 404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('404 sudah tidak ada', function () {", "    pm.response.to.have.status(404);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/studio/media/{{studio_id}}", "host": ["{{base_url}}"], "path": ["api", "studio", "media", "{{studio_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Creator Studio — Upload Thumbnail (file upload)",
+      "item": [
+        {
+          "name": "POST /api/auth/login creator (-> 200, set token_creator)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 login creator', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.collectionVariables.set('token_creator', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"creator@flipplay.test\",\n  \"password\": \"password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "POST /api/studio/media + gambar valid (-> 201 + thumbnail URL)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 + thumbnail URL publik', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    var thumb = pm.response.json().data.thumbnail;",
+                  "    pm.expect(thumb).to.be.a('string').and.include('/storage/');",
+                  "});",
+                  "pm.collectionVariables.set('upload_id', pm.response.json().data.id);",
+                  "pm.collectionVariables.set('thumb_url', pm.response.json().data.thumbnail);",
+                  "pm.collectionVariables.set('thumb_path', pm.response.json().data.thumbnail.replace(pm.collectionVariables.get('base_url') + '/', ''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Postman Thumbnail {{$timestamp}}", "type": "text" },
+                { "key": "type", "value": "anime", "type": "text" },
+                { "key": "genre", "value": "Action, Test", "type": "text" },
+                { "key": "year", "value": "2026", "type": "text" },
+                { "key": "rating", "value": "9.0", "type": "text" },
+                { "key": "status", "value": "ongoing", "type": "text" },
+                { "key": "thumbnail", "type": "file", "src": "D:\\tailwindcs\\flipplay-api\\postman\\files\\valid.png" }
+              ]
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "GET {{thumb_url}} buka URL publik (-> 200 image)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 file thumbnail terbuka lewat URL publik', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('image');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/{{thumb_path}}"
+          }
+        },
+        {
+          "name": "POST+_method=PUT ganti thumbnail (-> 200, URL berubah)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var oldThumb = pm.collectionVariables.get('thumb_url');",
+                  "pm.test('200 thumbnail berganti ke file baru', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    var thumb = pm.response.json().data.thumbnail;",
+                  "    pm.expect(thumb).to.include('/storage/');",
+                  "    pm.expect(thumb).to.not.eql(oldThumb);",
+                  "});",
+                  "pm.collectionVariables.set('thumb_url', pm.response.json().data.thumbnail);",
+                  "pm.collectionVariables.set('thumb_path', pm.response.json().data.thumbnail.replace(pm.collectionVariables.get('base_url') + '/', ''));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "_method", "value": "PUT", "type": "text" },
+                { "key": "rating", "value": "9.7", "type": "text" },
+                { "key": "thumbnail", "type": "file", "src": "D:\\tailwindcs\\flipplay-api\\postman\\files\\valid.png" }
+              ]
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media/{{upload_id}}", "host": ["{{base_url}}"], "path": ["api", "studio", "media", "{{upload_id}}"] }
+          }
+        },
+        {
+          "name": "POST /api/studio/media (gagal: tipe file .txt -> 422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('422 tipe file ditolak', function () {", "    pm.response.to.have.status(422);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Salah Tipe {{$timestamp}}", "type": "text" },
+                { "key": "type", "value": "anime", "type": "text" },
+                { "key": "genre", "value": "Test", "type": "text" },
+                { "key": "year", "value": "2026", "type": "text" },
+                { "key": "rating", "value": "5.0", "type": "text" },
+                { "key": "thumbnail", "type": "file", "src": "D:\\tailwindcs\\flipplay-api\\postman\\files\\invalid.txt" }
+              ]
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/studio/media (gagal: file 4,5 MB > 2 MB -> 422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('422 ukuran file melebihi 2 MB', function () {", "    pm.response.to.have.status(422);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "title", "value": "Terlalu Besar {{$timestamp}}", "type": "text" },
+                { "key": "type", "value": "anime", "type": "text" },
+                { "key": "genre", "value": "Test", "type": "text" },
+                { "key": "year", "value": "2026", "type": "text" },
+                { "key": "rating", "value": "5.0", "type": "text" },
+                { "key": "thumbnail", "type": "file", "src": "D:\\tailwindcs\\flipplay-api\\postman\\files\\large.png" }
+              ]
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/studio/media (gagal: judul duplikat -> 422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('422 judul sudah ada di katalog', function () {", "    pm.response.to.have.status(422);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"One Piece\",\n  \"type\": \"anime\",\n  \"genre\": \"Adventure\",\n  \"year\": 1999,\n  \"rating\": 8.7\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "DELETE /api/studio/media/{upload_id} (-> 204, file thumbnail ikut terhapus)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('204 konten + thumbnail terhapus', function () {", "    pm.response.to.have.status(204);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_creator}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/studio/media/{{upload_id}}", "host": ["{{base_url}}"], "path": ["api", "studio", "media", "{{upload_id}}"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. RBAC — Penolakan Role & Token",
+      "item": [
+        {
+          "name": "POST /api/auth/login user biasa (-> 200, set token_user)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 login user role=user', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().user.role).to.eql('user');",
+                  "});",
+                  "pm.collectionVariables.set('token_user', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@flipplay.test\",\n  \"password\": \"password\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] }
+          }
+        },
+        {
+          "name": "GET /api/studio/media dengan role user (-> 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('403 role user ditolak masuk Creator Studio', function () {", "    pm.response.to.have.status(403);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_user}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/studio/media dengan role user (-> 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('403 role user tidak boleh membuat konten', function () {", "    pm.response.to.have.status(403);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_user}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Ditolak Role User\",\n  \"type\": \"anime\",\n  \"genre\": \"Test\",\n  \"year\": 2026,\n  \"rating\": 5.0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "DELETE /api/studio/media/2 dengan role user (-> 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('403 role user tidak boleh menghapus konten', function () {", "    pm.response.to.have.status(403);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_user}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/studio/media/2", "host": ["{{base_url}}"], "path": ["api", "studio", "media", "2"] }
+          }
+        },
+        {
+          "name": "GET /api/studio/media tanpa token (-> 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('401 protected route tanpa token', function () {", "    pm.response.to.have.status(401);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "POST /api/studio/media tanpa token (-> 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('401 protected route tanpa token', function () {", "    pm.response.to.have.status(401);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Tanpa Token\",\n  \"type\": \"anime\",\n  \"genre\": \"Test\",\n  \"year\": 2026,\n  \"rating\": 5.0\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "GET /api/studio/media token rusak (-> 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('401 token tidak valid', function () {", "    pm.response.to.have.status(401);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer token-ngawur-bukan-jwt" }
+            ],
+            "url": { "raw": "{{base_url}}/api/studio/media", "host": ["{{base_url}}"], "path": ["api", "studio", "media"] }
+          }
+        },
+        {
+          "name": "GET /api/auth/me tanpa token (-> 401, protected route)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": ["pm.test('401 protected route /api/auth/me', function () {", "    pm.response.to.have.status(401);", "});"]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/auth/me", "host": ["{{base_url}}"], "path": ["api", "auth", "me"] }
           }
         }
       ]

@@ -15,6 +15,23 @@ class DatabaseSeeder extends Seeder
     {
         $users = User::factory()->count(2)->create();
 
+        // ==================================================================
+        // Akun bawaan untuk pengujian Postman (password: "password")
+        // ==================================================================
+        // Role 'user' adalah default database — register juga selalu menghasilkan user.
+        User::factory()->create([
+            'name' => 'Pengguna FlipPlay',
+            'email' => 'user@flipplay.test',
+        ]);
+
+        // Satu-satunya cara membuat akun role 'creator' adalah melalui seeder
+        // (role tidak pernah ditentukan dari request register).
+        User::factory()->create([
+            'name' => 'Creator FlipPlay',
+            'email' => 'creator@flipplay.test',
+            'role' => 'creator',
+        ]);
+
         $media = [
             Media::create([
                 'title' => 'Attack on Titan',

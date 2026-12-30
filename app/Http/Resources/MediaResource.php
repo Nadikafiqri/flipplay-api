@@ -30,6 +30,11 @@ class MediaResource extends JsonResource
             'country' => $this->country,
             'status' => $this->status,
 
+            // URL publik thumbnail (file tersimpan di disk public).
+            'thumbnail' => $this->thumbnail
+                ? url('storage/'.$this->thumbnail)
+                : null,
+
             // Hanya muncul bila relasi dimuat via load('users').
             'users' => UserResource::collection($this->whenLoaded('users')),
 
